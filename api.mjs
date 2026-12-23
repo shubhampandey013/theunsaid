@@ -126,14 +126,19 @@ const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
 async function savePost(req, id) {
   const b = await body(req);
-  const authors = await db.getAuthors();
-  const p = cleanPost(b, new Set(authors.map((a) => a.id)));
+
+  // The author is typed in together with the post (name, photo, signature, bio…).
+  // We create or update that author automatically, so posts by the same name share one profile.
+  const author = b.authorInfo && typeof b.authorInfo === 'object' ? cleanAuthor(b.authorInfo, '_new') : null;
+  const ids = author ? new Set([author.id]) : new Set((await db.getAuthors()).map((a) => a.id));
+  const p = cleanPost({ ...b, author: author ? author.id : b.author }, ids);
 
   const isNew = id === '_new';
   if (!isNew && !SLUG_RE.test(id)) throw new HttpError(400, 'Bad slug');
   if ((isNew || p.slug !== id) && (await db.getPost(p.slug))) {
     throw new HttpError(409, `The URL "${p.slug}" is already used by another post.`);
   }
+  if (author) await db.saveAuthor(author);
   const saved = await db.savePost(p, isNew ? null : id);
   return json({ ok: true, slug: saved.slug }, 200, NO_STORE);
 }
@@ -168,7 +173,7 @@ function cleanPost(b, authorIds) {
 function cleanAuthor(b, id) {
   const name = str(b.name, 80);
   if (!name) throw new HttpError(400, 'Name is required');
-  const finalId = id === '_new' ? str(b.id, 60).toLowerCase() || slugify(name) : id;
+  const finalId = id === '_new' ? str(b.id, 60).toLowerCase() || slugify(name) || 'a-' + auth.hash(name).slice(0, 8) : id;
   if (!SLUG_RE.test(finalId)) throw new HttpError(400, 'Author id may only use a-z, 0-9 and dashes');
   const links = (Array.isArray(b.links) ? b.links : []).slice(0, 8)
     .map((l) => ({ label: str(l?.label, 30), url: safeUrl(l?.url) }))
@@ -180,6 +185,7 @@ function cleanAuthor(b, id) {
     bio: str(b.bio, 1500),
     location: str(b.location, 80),
     avatar: safeUrl(b.avatar) || '/img/author.svg',
+    signature: safeUrl(b.signature),
     links,
   };
 }

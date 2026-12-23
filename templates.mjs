@@ -3,8 +3,8 @@ import { esc, fmtDate } from './util.mjs';
 const abs = (base, u) => (!u ? '' : /^https?:\/\//.test(u) ? u : base + u);
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
-export function layout({ base, path, title, description, type = 'website', image, schema, robots, body }) {
-  const t = title ? `${title} | theunsaid` : 'theunsaid — words left unspoken';
+export function layout({ base, path, title, description, type = 'website', image, schema, robots, body, headerRight = '', footLeft = '' }) {
+  const t = title ? `${title} | theunsaid` : 'theunsaid';
   const url = base + path;
   const img = abs(base, image);
   return `<!DOCTYPE html>
@@ -34,15 +34,15 @@ ${schema ? ld(schema) : ''}
 </head>
 <body>
 <header class="site-header">
-  <a href="/" class="brand">theunsaid</a>
-  <span class="tag">words left unspoken</span>
+  <a href="/" class="brand" aria-label="UNSAID home">UNSAID</a>
+  ${headerRight ? `<div class="header-right">${headerRight}</div>` : ''}
 </header>
 <main>
 ${body}
 </main>
 <footer class="site-footer">
+  ${footLeft || '<span></span>'}
   <span>© ${new Date().getUTCFullYear()} theunsaid</span>
-  <a href="/feed.xml">RSS</a>
 </footer>
 <script src="/js/site.js" defer></script>
 </body>
@@ -86,7 +86,7 @@ export function homePage({ base, posts, authors }) {
   });
 }
 
-export function postPage({ base, post, author, prev, next }) {
+export function postPage({ base, post, author }) {
   const url = `${base}/post/${post.slug}`;
   const schema = {
     '@context': 'https://schema.org',
@@ -101,30 +101,31 @@ export function postPage({ base, post, author, prev, next }) {
     publisher: { '@type': 'Organization', name: 'theunsaid', url: base },
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   };
+  const signature = author.signature
+    ? `<img class="signature" src="${esc(author.signature)}" alt="Signature of ${esc(author.name)}" height="46">`
+    : '';
   const body = `<article class="post">
   <h1>${esc(post.title)}</h1>
   ${post.subtitle ? `<p class="subtitle">${esc(post.subtitle)}</p>` : ''}
   <div class="byline-row">
     <a class="byline" href="/author/${esc(author.id)}" data-author="author-${esc(author.id)}" aria-label="About ${esc(author.name)}">
-      <img src="${esc(author.avatar)}" alt="" width="36" height="36">
+      <img src="${esc(author.avatar)}" alt="" width="40" height="40">
       <span class="who"><span class="name">${esc(author.name)}</span>
       <time class="meta" datetime="${esc(post.date)}">${esc(fmtDate(post.date))} · ${post.readingTime} min read</time></span>
     </a>
-    <button class="share" type="button" data-share data-title="${esc(post.title)}">Share</button>
+    ${signature}
   </div>
   ${post.cover ? `<figure class="cover"><img src="${esc(post.cover)}" alt="" width="1200" height="630" fetchpriority="high"></figure>` : ''}
   <div class="prose${post.numbered ? ' numbered' : ''}">
 ${post.html}
   </div>
-  ${post.tags.length ? `<ul class="tags">${post.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-  <nav class="pager" aria-label="More posts">
-    ${prev ? `<a class="prev" href="/post/${esc(prev.slug)}"><small>Previous</small>${esc(prev.title)}</a>` : '<span></span>'}
-    ${next ? `<a class="next" href="/post/${esc(next.slug)}"><small>Next</small>${esc(next.title)}</a>` : '<span></span>'}
-  </nav>
-  <a class="back" href="/">← all writing</a>
 </article>
 ${authorDialog(author)}`;
-  return layout({ base, path: `/post/${post.slug}`, title: post.title, description: post.excerpt, type: 'article', image: post.cover, schema, body });
+  return layout({
+    base, path: `/post/${post.slug}`, title: post.title, description: post.excerpt, type: 'article', image: post.cover, schema, body,
+    headerRight: `<button class="share" type="button" data-share data-title="${esc(post.title)}">Share</button>`,
+    footLeft: '<a class="back" href="/">← All writing</a>',
+  });
 }
 
 export function authorPage({ base, author, posts }) {
@@ -148,13 +149,13 @@ ${list || '<p class="state">Nothing published yet.</p>'}`;
   return layout({
     base, path: `/author/${author.id}`, title: author.name, description, type: 'profile', image: author.avatar,
     schema: { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: author.name, description: author.bio, image: abs(base, author.avatar), url: `${base}/author/${author.id}` } },
-    body,
+    body, footLeft: '<a class="back" href="/">← All writing</a>',
   });
 }
 
 export function notFoundPage(base) {
   return layout({
     base, path: '/404', title: 'Not found', description: 'This page does not exist.', robots: 'noindex',
-    body: '<p class="state">This page does not exist.</p><a class="back" href="/">← all writing</a>',
+    body: '<p class="state">This page does not exist.</p>', footLeft: '<a class="back" href="/">← All writing</a>',
   });
 }

@@ -46,7 +46,8 @@ function field(label, input, hint) {
 }
 
 /** Resize in the browser so uploads stay small and fast. */
-async function prepImage(file, { max = 1600, square = false } = {}) {
+async function prepImage(file, { max = 1600, square = false, signature = false } = {}) {
+  if (signature) return prepSignature(file);
   if (file.type === 'image/gif') {
     if (file.size > 4 * 1024 * 1024) throw new Error('GIF is larger than 4 MB');
     return file;
@@ -60,6 +61,30 @@ async function prepImage(file, { max = 1600, square = false } = {}) {
   c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
   const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.86));
   if (!blob) throw new Error('Could not process this image');
+  return blob;
+}
+
+/** Signature: dark ink on white (or transparent) becomes soft light ink on transparent PNG,
+ *  so it is visible on the dark site whatever colour the original was. */
+async function prepSignature(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 520 / bmp.width);
+  const w = Math.max(1, Math.round(bmp.width * scale));
+  const hh = Math.max(1, Math.round(bmp.height * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = hh;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, w, hh);
+  const img = ctx.getImageData(0, 0, w, hh); const d = img.data;
+  let hasAlpha = false;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { hasAlpha = true; break; }
+  for (let i = 0; i < d.length; i += 4) {
+    let a = hasAlpha ? d[i + 3] : 255 - (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    if (!hasAlpha) a = Math.max(0, Math.min(255, (a - 25) * 1.5));
+    d[i] = 226; d[i + 1] = 218; d[i + 2] = 200; d[i + 3] = a;
+  }
+  ctx.putImageData(img, 0, 0);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  if (!blob) throw new Error('Could not process this signature');
   return blob;
 }
 
@@ -133,10 +158,69 @@ async function viewPosts() {
     rows.length ? h('div', { class: 'list' }, rows) : h('p', { text: 'No posts yet. Click “New post”.' })));
 }
 
+// ---------------------------------------------------------------- author fields (used by post editor and Authors tab)
+function authorFields(cur, withSaved) {
+  let avatar = cur.avatar || '/img/author.svg';
+  let signature = cur.signature || '';
+  let curId = cur.id || '';
+  let curName = cur.name || '';
+
+  const name = h('input', { type: 'text', value: cur.name || '', maxlength: 80, placeholder: "Write the author's name" });
+  const tagline = h('input', { type: 'text', value: cur.tagline || '', maxlength: 120, placeholder: 'Writer · Poet · …' });
+  const loc = h('input', { type: 'text', value: cur.location || '', maxlength: 80 });
+  const bio = h('textarea', { rows: 4, maxlength: 1500 }); bio.value = cur.bio || '';
+  const links = h('textarea', { rows: 3, placeholder: 'Instagram | https://instagram.com/you\nEmail | mailto:you@example.com' });
+  const fmtLinks = (l) => (l || []).map((x) => `${x.label} | ${x.url}`).join('\n');
+  links.value = fmtLinks(cur.links);
+
+  const avImg = h('img', { class: 'av', alt: '', src: avatar });
+  const sigImg = h('img', { class: 'sig', alt: '', src: signature || undefined });
+  sigImg.hidden = !signature;
+
+  const fill = (a) => {
+    curId = a.id || ''; curName = a.name || '';
+    name.value = a.name || ''; tagline.value = a.tagline || ''; loc.value = a.location || ''; bio.value = a.bio || '';
+    links.value = fmtLinks(a.links);
+    avatar = a.avatar || '/img/author.svg'; avImg.src = avatar;
+    signature = a.signature || ''; sigImg.hidden = !signature; if (signature) sigImg.src = signature;
+  };
+
+  let saved = null;
+  if (withSaved && state.authors.length) {
+    const sel = h('select', {}, h('option', { value: '', text: '— or pick a saved author —' }), state.authors.map((a) => h('option', { value: a.id, text: a.name })));
+    sel.addEventListener('change', () => { const a = state.authors.find((x) => x.id === sel.value); if (a) fill(a); });
+    saved = h('div', {}, sel);
+  }
+
+  const node = h('div', { class: 'authorbox' },
+    saved,
+    field('Author name', name),
+    h('div', { class: 'cols' },
+      h('div', {}, h('label', { text: 'Author photo' }), h('div', { class: 'photo' }, avImg,
+        h('button', { class: 'btn small', type: 'button', text: 'Upload photo', onclick: async () => { const u = await pickImage({ max: 512, square: true }); if (u) { avatar = u; avImg.src = u; } } }))),
+      h('div', {}, h('label', { text: 'Signature (PNG, optional)' }), h('div', { class: 'photo' }, sigImg,
+        h('button', { class: 'btn small', type: 'button', text: 'Upload signature', onclick: async () => { const u = await pickImage({ signature: true }); if (u) { signature = u; sigImg.src = u; sigImg.hidden = false; } } }),
+        h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => { signature = ''; sigImg.hidden = true; } })),
+        h('div', { class: 'hint', text: 'Sign on white paper and photograph it, or use a transparent PNG. It is turned light automatically so it shows on the dark page.' }))),
+    h('details', { open: !!(cur.bio || cur.tagline || cur.location || (cur.links || []).length) },
+      h('summary', { text: 'More details (tagline, location, bio, links)' }),
+      h('div', { class: 'form' }, field('Tagline', tagline, 'One line under the name'), field('Location', loc), field('About / bio', bio), field('Links', links, 'One per line:  Label | https://link'))));
+
+  const get = () => ({
+    id: curId && name.value.trim() === curName ? curId : undefined, // same name keeps the same author profile
+    name: name.value, tagline: tagline.value, location: loc.value, bio: bio.value, avatar, signature,
+    links: links.value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2)
+      .map((p) => ({ label: p[0].trim(), url: p.slice(1).join('|').trim() })),
+  });
+  return { node, get };
+}
+
 // ---------------------------------------------------------------- post editor
 async function viewPostEditor(slug) {
   if (!state.authors.length) state.authors = await call('GET', '/api/admin/authors');
-  const p = slug ? await call('GET', `/api/admin/posts/${slug}`) : { status: 'draft', date: todayStr(), author: state.authors[0]?.id, numbered: false, tags: [], markdown: '' };
+  const p = slug ? await call('GET', `/api/admin/posts/${slug}`) : { status: 'draft', date: todayStr(), numbered: false, tags: [], markdown: '' };
+  const cur = state.authors.find((a) => a.id === p.author) || {};
+  const af = authorFields(cur, true);
   let slugTouched = !!slug;
   let cover = p.cover || '';
 
@@ -149,8 +233,6 @@ async function viewPostEditor(slug) {
   slugIn.addEventListener('input', () => { slugTouched = true; slugIn.value = slugIn.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); syncHint(); });
   syncHint();
 
-  const author = h('select', {}, state.authors.map((a) => h('option', { value: a.id, text: a.name })));
-  author.value = p.author;
   const date = h('input', { type: 'date', value: p.date });
   const status = h('select', {}, h('option', { value: 'draft', text: 'Draft (hidden)' }), h('option', { value: 'published', text: 'Published (public)' }));
   status.value = p.status;
@@ -160,14 +242,14 @@ async function viewPostEditor(slug) {
   const numbered = h('input', { type: 'checkbox', checked: p.numbered });
 
   const coverImg = h('img', { class: 'cv', alt: '', src: cover || undefined });
-  if (!cover) coverImg.style.display = 'none';
+  coverImg.hidden = !cover;
   const coverBtns = h('div', {},
     h('button', { class: 'btn small', type: 'button', text: cover ? 'Change cover' : 'Upload cover image', onclick: async (e) => {
       const u = await pickImage({ max: 1600 });
-      if (u) { cover = u; coverImg.src = u; coverImg.style.display = ''; e.target.textContent = 'Change cover'; }
+      if (u) { cover = u; coverImg.src = u; coverImg.hidden = false; e.target.textContent = 'Change cover'; }
     } }),
     ' ',
-    h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => { cover = ''; coverImg.style.display = 'none'; } }));
+    h('button', { class: 'btn small', type: 'button', text: 'Remove', onclick: () => { cover = ''; coverImg.hidden = true; } }));
 
   const md = h('textarea', { class: 'md', spellcheck: 'true' });
   md.value = p.markdown || '';
@@ -189,16 +271,18 @@ async function viewPostEditor(slug) {
       if (!preview.hidden) { preview.hidden = true; md.hidden = false; e.target.textContent = 'Preview'; return; }
       try {
         const r = await call('POST', '/api/admin/preview', { markdown: md.value });
-        preview.innerHTML = r.html; // server-sanitised
+        preview.innerHTML = r.html; // server-rendered, raw HTML already escaped
         preview.hidden = false; md.hidden = true; e.target.textContent = 'Edit';
       } catch (err) { toast(err.message, true); }
     }));
 
   const save = async (btn) => {
+    const info = af.get();
+    if (!info.name.trim()) return toast("Write the author's name first", true);
     btn.disabled = true;
     try {
       const r = await call('PUT', `/api/admin/posts/${slug || '_new'}`, {
-        title: title.value, subtitle: subtitle.value, slug: slugIn.value, author: author.value, date: date.value,
+        title: title.value, subtitle: subtitle.value, slug: slugIn.value, author: p.author, authorInfo: info, date: date.value,
         status: status.value, tags: tags.value, excerpt: excerpt.value, cover, numbered: numbered.checked, markdown: md.value,
       });
       toast(status.value === 'published' ? 'Saved & published' : 'Saved as draft');
@@ -213,11 +297,10 @@ async function viewPostEditor(slug) {
     h('h1', { text: slug ? 'Edit post' : 'New post' }),
     field('Title', title),
     field('Subtitle', subtitle),
-    h('div', { class: 'cols' },
-      field('Author', author, 'Manage authors in the Authors tab'),
-      field('Status', status)),
-    h('div', { class: 'cols' }, field('Date', date), h('div', {}, h('label', { text: 'Page address (URL)' }), slugIn, urlHint)),
-    field('Tags', tags, 'Comma separated'),
+    h('fieldset', { class: 'authorbox-wrap' }, h('legend', { text: 'Author of this post' }), af.node),
+    h('div', { class: 'cols' }, field('Date', date), field('Status', status)),
+    h('div', {}, h('label', { text: 'Page address (URL)' }), slugIn, urlHint),
+    field('Tags', tags, 'Comma separated. Used by search engines, not shown on the page.'),
     field('Search / social description', excerpt, 'About 150 characters works best on Google'),
     h('div', {}, h('label', { text: 'Cover image (optional)' }), h('div', { class: 'photo' }, coverImg, coverBtns)),
     h('label', { class: 'check' }, numbered, 'Number the section headings I, II, III…'),
@@ -243,35 +326,17 @@ async function viewAuthors() {
 }
 
 function viewAuthorEditor(id) {
-  const a = id ? state.authors.find((x) => x.id === id) : { name: '', tagline: '', bio: '', location: '', avatar: '/img/author.svg', links: [] };
-  let avatar = a.avatar;
-  const name = h('input', { type: 'text', value: a.name, maxlength: 80 });
-  const tagline = h('input', { type: 'text', value: a.tagline, maxlength: 120, placeholder: 'Writer · Poet · …' });
-  const loc = h('input', { type: 'text', value: a.location, maxlength: 80 });
-  const bio = h('textarea', { rows: 5, maxlength: 1500 }); bio.value = a.bio;
-  const links = h('textarea', { rows: 4, placeholder: 'Instagram | https://instagram.com/you\nEmail | mailto:you@example.com' });
-  links.value = (a.links || []).map((l) => `${l.label} | ${l.url}`).join('\n');
-  const img = h('img', { class: 'av', alt: '', src: avatar });
-
+  const a = id ? state.authors.find((x) => x.id === id) : {};
+  const af = authorFields(a || {}, false);
   const save = async (btn) => {
+    const info = af.get();
+    if (!info.name.trim()) return toast('Write the name first', true);
     btn.disabled = true;
-    try {
-      const parsed = links.value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2)
-        .map((p) => ({ label: p[0].trim(), url: p.slice(1).join('|').trim() }));
-      await call('PUT', `/api/admin/authors/${id || '_new'}`, { name: name.value, tagline: tagline.value, location: loc.value, bio: bio.value, avatar, links: parsed });
-      toast('Author saved'); viewAuthors();
-    } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+    try { await call('PUT', `/api/admin/authors/${id || '_new'}`, info); toast('Author saved'); viewAuthors(); }
+    catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   };
-
   shell(h('div', { class: 'form' },
-    h('h1', { text: id ? 'Edit author' : 'New author' }),
-    h('div', {}, h('label', { text: 'Photo' }), h('div', { class: 'photo' }, img,
-      h('button', { class: 'btn small', type: 'button', text: 'Upload photo', onclick: async () => { const u = await pickImage({ max: 512, square: true }); if (u) { avatar = u; img.src = u; } } }))),
-    field('Name', name),
-    field('Tagline', tagline, 'One line under the name'),
-    field('Location', loc),
-    field('About / bio', bio),
-    field('Links', links, 'One per line:  Label | https://link'),
+    h('h1', { text: id ? 'Edit author' : 'New author' }), af.node,
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: 'Save author', onclick: (e) => save(e.target) }), h('button', { class: 'btn', text: 'Cancel', onclick: viewAuthors }))));
 }
 
