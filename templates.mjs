@@ -4,7 +4,7 @@ const abs = (base, u) => (!u ? '' : /^https?:\/\//.test(u) ? u : base + u);
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
 export function layout({ base, path, title, description, type = 'website', image, schema, robots, body, headerRight = '', footLeft = '' }) {
-  const t = title ? `${title} | theunsaid` : 'theunsaid';
+  const t = title ? `${title} | The Unsaid` : 'The Unsaid';
   const url = base + path;
   const img = abs(base, image);
   return `<!DOCTYPE html>
@@ -18,15 +18,15 @@ export function layout({ base, path, title, description, type = 'website', image
 <meta name="theme-color" content="#08080a">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="${esc(url)}">
-<link rel="alternate" type="application/rss+xml" title="theunsaid" href="${base}/feed.xml">
-<meta property="og:site_name" content="theunsaid">
+<link rel="alternate" type="application/rss+xml" title="The Unsaid" href="${base}/feed.xml">
+<meta property="og:site_name" content="The Unsaid">
 <meta property="og:type" content="${type}">
-<meta property="og:title" content="${esc(title || 'theunsaid')}">
+<meta property="og:title" content="${esc(title || 'The Unsaid')}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
 ${img ? `<meta property="og:image" content="${esc(img)}">` : ''}
 <meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}">
-<meta name="twitter:title" content="${esc(title || 'theunsaid')}">
+<meta name="twitter:title" content="${esc(title || 'The Unsaid')}">
 <meta name="twitter:description" content="${esc(description)}">
 ${img ? `<meta name="twitter:image" content="${esc(img)}">` : ''}
 <link rel="stylesheet" href="/css/style.css">
@@ -34,7 +34,7 @@ ${schema ? ld(schema) : ''}
 </head>
 <body>
 <header class="site-header">
-  <a href="/" class="brand" aria-label="UNSAID home">UNSAID</a>
+  <a href="/" class="brand" aria-label="The Unsaid, home"><span class="the">THE</span> UNSAID</a>
   ${headerRight ? `<div class="header-right">${headerRight}</div>` : ''}
 </header>
 <main>
@@ -42,7 +42,7 @@ ${body}
 </main>
 <footer class="site-footer">
   ${footLeft || '<span></span>'}
-  <span>© ${new Date().getUTCFullYear()} theunsaid</span>
+  <span>© ${new Date().getUTCFullYear()} The Unsaid</span>
 </footer>
 <script src="/js/site.js" defer></script>
 </body>
@@ -78,11 +78,11 @@ export function homePage({ base, posts, authors }) {
 </section>`;
   }).join('\n');
 
-  const description = 'theunsaid — slow, honest essays on the thoughts we rarely say out loud.';
+  const description = 'The Unsaid — slow, honest essays on the thoughts we rarely say out loud.';
   return layout({
     base, path: '/', description,
-    schema: { '@context': 'https://schema.org', '@type': 'Blog', name: 'theunsaid', url: base + '/', description },
-    body: `<h1 class="visually-hidden">theunsaid</h1>${items || '<p class="state">Nothing written yet.</p>'}`,
+    schema: { '@context': 'https://schema.org', '@type': 'Blog', name: 'The Unsaid', url: base + '/', description },
+    body: `<h1 class="visually-hidden">The Unsaid</h1>${items || '<p class="state">Nothing written yet.</p>'}`,
   });
 }
 
@@ -98,11 +98,11 @@ export function postPage({ base, post, author }) {
     image: post.cover ? [abs(base, post.cover)] : undefined,
     keywords: post.tags.join(', ') || undefined,
     author: { '@type': 'Person', name: author.name, url: `${base}/author/${author.id}` },
-    publisher: { '@type': 'Organization', name: 'theunsaid', url: base },
+    publisher: { '@type': 'Organization', name: 'The Unsaid', url: base },
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   };
   const signature = author.signature
-    ? `<img class="signature" src="${esc(author.signature)}" alt="Signature of ${esc(author.name)}" height="46">`
+    ? `<img class="signature" src="${esc(author.signature)}" alt="Signature of ${esc(author.name)}">`
     : '';
   const body = `<article class="post">
   <h1>${esc(post.title)}</h1>
@@ -145,7 +145,7 @@ export function authorPage({ base, author, posts }) {
 </section>
 <h2 class="list-title">Writing</h2>
 ${list || '<p class="state">Nothing published yet.</p>'}`;
-  const description = author.bio || `Writing by ${author.name} on theunsaid.`;
+  const description = author.bio || `Writing by ${author.name} on The Unsaid.`;
   return layout({
     base, path: `/author/${author.id}`, title: author.name, description, type: 'profile', image: author.avatar,
     schema: { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: author.name, description: author.bio, image: abs(base, author.avatar), url: `${base}/author/${author.id}` } },

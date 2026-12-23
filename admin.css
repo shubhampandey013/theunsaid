@@ -76,4 +76,4 @@ fieldset.authorbox-wrap { border: 1px solid var(--line); border-radius: 10px; pa
 fieldset.authorbox-wrap legend { padding: 0 .5rem; font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .authorbox { display: grid; gap: 1.1rem; }
 .authorbox summary { cursor: pointer; color: var(--accent); margin-bottom: .9rem; }
-.photo img.sig { height: 52px; width: auto; max-width: 160px; object-fit: contain; background: #0b0b0d; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+.photo img.sig { max-height: 44px; width: auto; max-width: 140px; object-fit: contain; background: #0b0b0d; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }

@@ -10,7 +10,7 @@ import { homePage, postPage, authorPage, notFoundPage } from '../../lib/template
 
 const CACHE = {
   'Cache-Control': 'public, max-age=0, must-revalidate',
-  'Netlify-CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+  'Netlify-CDN-Cache-Control': 'public, s-maxage=10', // short on purpose: edits and removals show up within seconds
 };
 
 const page = (html, status = 200) =>
@@ -53,7 +53,7 @@ export default async (req) => {
 
     if (path === '/feed.xml') {
       const items = posts.slice(0, 30).map((p) => `<item><title>${esc(p.title)}</title><link>${base}/post/${p.slug}</link><guid>${base}/post/${p.slug}</guid><pubDate>${new Date(p.date + 'T00:00:00Z').toUTCString()}</pubDate><description>${esc(p.excerpt)}</description></item>`).join('\n');
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>theunsaid</title><link>${base}/</link><description>Words left unspoken</description>\n${items}\n</channel></rss>\n`;
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>The Unsaid</title><link>${base}/</link><description>Words left unspoken</description>\n${items}\n</channel></rss>\n`;
       return text(xml, 'application/rss+xml');
     }
 
