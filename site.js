@@ -16,7 +16,7 @@ document.addEventListener('click', async (e) => {
     const data = { title: s.dataset.title || document.title, url: location.href };
     try {
       if (navigator.share) await navigator.share(data);
-      else { await navigator.clipboard.writeText(data.url); s.textContent = 'Link copied'; setTimeout(() => (s.textContent = 'Share'), 1800); }
+      else { await navigator.clipboard.writeText(data.url); s.classList.add('copied'); setTimeout(() => s.classList.remove('copied'), 1800); }
     } catch { /* user cancelled */ }
   }
 });

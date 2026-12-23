@@ -125,7 +125,7 @@ ${post.html}
 ${authorDialog(author)}`;
   return layout({
     base, path: `/post/${post.slug}`, title: post.title, description: post.excerpt, type: 'article', image: post.cover, schema, body,
-    headerRight: `<button class="share" type="button" data-share data-title="${esc(post.title)}">Share</button>`,
+    headerRight: `<button class="share" type="button" data-share data-title="${esc(post.title)}" aria-label="Share this post" title="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>`,
     footLeft: '<a class="back" href="/">← All writing</a>',
   });
 }

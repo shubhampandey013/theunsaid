@@ -19,25 +19,36 @@ const useBlobs = () =>
   !process.env.LOCAL_DEV &&
   !!(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || globalThis.Netlify);
 
-async function makeBackend() {
-  if (useBlobs()) {
-    const { getStore } = await import('@netlify/blobs');
-    const s = getStore({ name: 'theunsaid', consistency: 'strong' });
-    return {
-      getJSON: (k) => s.get(k, { type: 'json' }),
-      setJSON: (k, v) => s.setJSON(k, v),
-      async getBin(k) {
-        const r = await s.getWithMetadata(k, { type: 'arrayBuffer' });
-        return r ? { data: r.data, type: r.metadata?.type } : null;
-      },
-      setBin: (k, data, type) => s.set(k, data, { metadata: { type } }),
-      del: (k) => s.delete(k),
-      async list(prefix) {
-        const { blobs } = await s.list({ prefix });
-        return blobs.map((b) => b.key);
-      },
-    };
-  }
+/** Netlify Blobs. The access token inside a store handle is short-lived, so we never keep a handle:
+ *  every single operation gets a brand-new one, and a token/expiry error is retried once with
+ *  another new handle. This makes "Token expired" impossible to get stuck on. */
+async function blobsBackend() {
+  const { getStore } = await import('@netlify/blobs');
+  const fresh = () => getStore({ name: 'theunsaid', consistency: 'strong' });
+  const isTokenError = (e) => /token|expired|decode/i.test(String(e?.message || e));
+  const run = async (fn) => {
+    try { return await fn(fresh()); }
+    catch (e) {
+      if (!isTokenError(e)) throw e;
+      await new Promise((r) => setTimeout(r, 150));
+      return fn(fresh());
+    }
+  };
+  return {
+    getJSON: (k) => run((s) => s.get(k, { type: 'json' })),
+    setJSON: (k, v) => run((s) => s.setJSON(k, v)),
+    getBin: (k) => run(async (s) => {
+      const r = await s.getWithMetadata(k, { type: 'arrayBuffer' });
+      return r ? { data: r.data, type: r.metadata?.type } : null;
+    }),
+    setBin: (k, data, type) => run((s) => s.set(k, data, { metadata: { type } })),
+    del: (k) => run((s) => s.delete(k)),
+    list: (prefix) => run(async (s) => (await s.list({ prefix })).blobs.map((b) => b.key)),
+  };
+}
+
+/** Local files (only used when running `node dev.mjs` on your own computer). */
+async function fileBackend() {
   const root = path.join(process.cwd(), '.local-data');
   await fs.mkdir(path.join(root, '_meta'), { recursive: true });
   const f = (k) => path.join(root, encodeURIComponent(k));
@@ -59,7 +70,8 @@ async function makeBackend() {
     },
   };
 }
-const B = async () => (backend ??= await makeBackend());
+
+const B = async () => (useBlobs() ? blobsBackend() : (backend ??= await fileBackend()));
 
 // ---- generic helpers (used for login throttling) -----------------------------
 export const getRaw = async (k) => (await B()).getJSON(k);
