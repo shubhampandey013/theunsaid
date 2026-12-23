@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Author portrait placeholder">
+  <rect width="120" height="120" fill="#17171a"/>
+  <circle cx="60" cy="46" r="20" fill="#3a3a3f"/>
+  <path d="M20 120c0-26 18-42 40-42s40 16 40 42z" fill="#2b2b30"/>
+</svg>
