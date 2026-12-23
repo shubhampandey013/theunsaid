@@ -34,15 +34,17 @@ ${schema ? ld(schema) : ''}
 </head>
 <body>
 <header class="site-header">
-  <a href="/" class="brand" aria-label="The Unsaid, home"><span class="the">THE</span> UNSAID</a>
-  ${headerRight ? `<div class="header-right">${headerRight}</div>` : ''}
+  <div class="header-inner">
+    <a href="/" class="brand" aria-label="The Unsaid, home"><span class="the">THE</span> UNSAID</a>
+    ${headerRight ? `<div class="header-right">${headerRight}</div>` : ''}
+  </div>
 </header>
 <main>
 ${body}
 </main>
 <footer class="site-footer">
   ${footLeft || '<span></span>'}
-  <span>© ${new Date().getUTCFullYear()} The Unsaid</span>
+  <span class="copy">© ${new Date().getUTCFullYear()} the unsaid</span>
 </footer>
 <script src="/js/site.js" defer></script>
 </body>
