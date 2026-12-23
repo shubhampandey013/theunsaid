@@ -19,7 +19,9 @@ export default async (req, context) => {
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status, NO_STORE);
     console.error(e);
-    return json({ error: 'Server error' }, 500, NO_STORE);
+    // Only a logged-in admin sees the technical reason; visitors just get a generic message.
+    const detail = auth.isAdmin(req) ? `: ${e?.message || e}` : '';
+    return json({ error: 'Server error' + detail }, 500, NO_STORE);
   }
 };
 
